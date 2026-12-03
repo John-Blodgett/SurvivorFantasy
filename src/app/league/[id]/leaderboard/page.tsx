@@ -113,6 +113,16 @@ export default async function LeaderboardPage({ params }: PageProps) {
     .eq("challenges.league_id", leagueId)
     .eq("is_correct", true);
 
+  // Fetch non-default scoring rules to surface as a callout
+  const { data: nonDefaultRulesRaw } = await supabase
+    .from("scoring_rules")
+    .select("id, name, points, description")
+    .eq("league_id", leagueId)
+    .eq("is_default", false)
+    .order("created_at", { ascending: true });
+
+  const nonDefaultRules = nonDefaultRulesRaw ?? [];
+
   // Fetch all castaways for name lookup
   const { data: allCastawaysRaw } = await supabase
     .from("castaways")
@@ -245,6 +255,30 @@ export default async function LeaderboardPage({ params }: PageProps) {
           {finalizedEpisodes.length} episode
           {finalizedEpisodes.length !== 1 ? "s" : ""} scored
         </p>
+
+        {!league.is_complete && nonDefaultRules.length > 0 && (
+          <details className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+            <summary className="text-sm font-semibold text-blue-900 cursor-pointer select-none list-none flex items-center justify-between">
+              <span>⭐ Bonus Rules for Next Episode ({nonDefaultRules.length})</span>
+              <span className="text-blue-500 text-xs">tap to expand</span>
+            </summary>
+            <ul className="space-y-1 mt-2">
+              {nonDefaultRules.map((rule) => (
+                <li key={rule.id} className="flex items-start justify-between gap-4 text-sm text-blue-800">
+                  <span className="flex-1">
+                    <span className="font-medium">{rule.name}</span>
+                    {rule.description && (
+                      <span className="text-blue-700 font-normal"> — {rule.description}</span>
+                    )}
+                  </span>
+                  <span className={`tabular-nums font-semibold shrink-0 ${rule.points < 0 ? "text-red-700" : "text-blue-900"}`}>
+                    {rule.points > 0 ? `+${rule.points}` : rule.points}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         {leaderboard.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-10 text-center">
